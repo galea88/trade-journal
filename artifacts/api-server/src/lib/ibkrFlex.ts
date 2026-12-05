@@ -3,6 +3,7 @@ import { db } from "@workspace/db";
 import { tradesTable, brokerConnectionsTable } from "@workspace/db/schema";
 import { eq, and } from "drizzle-orm";
 import { decryptCredentials } from "./credentialsCrypto";
+import { resolveSyncAccountId } from "./accounts";
 import { logger } from "./logger";
 
 const SEND_REQUEST_URL =
@@ -198,7 +199,7 @@ export async function testIbkrConnection(
 
 export async function syncIbkrTrades(
   userId: string,
-  _connectionId: number,
+  accountId: number,
   credentials: IbkrCredentials,
 ): Promise<number> {
   const refCode = await sendFlexRequest(
@@ -251,6 +252,7 @@ export async function syncIbkrTrades(
 
     await db.insert(tradesTable).values({
       userId,
+      accountId,
       asset: t.symbol,
       assetType,
       direction,
@@ -286,7 +288,8 @@ export async function runSyncForConnection(
     const credentials: IbkrCredentials = JSON.parse(
       decryptCredentials(conn.encryptedCredentials),
     );
-    const count = await syncIbkrTrades(conn.userId, conn.id, credentials);
+    const accountId = await resolveSyncAccountId(conn.userId, conn.id, conn.accountId);
+    const count = await syncIbkrTrades(conn.userId, accountId, credentials);
 
     await db
       .update(brokerConnectionsTable)

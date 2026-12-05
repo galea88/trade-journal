@@ -1,7 +1,10 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { bulkTradeImport, getBrokers, getListTradesQueryKey, getGetDashboardSummaryQueryKey, type Broker } from '@workspace/api-client-react'
+import { bulkTradeImport, getBrokers, type Broker } from '@workspace/api-client-react'
+import { AccountSelect, useAccounts } from '@/components/accounts/AccountSelect'
+import { apiErrorMessage } from '@/lib/format'
+import { invalidateMoneyQueries } from '@/lib/invalidateMoneyQueries'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useToast } from '@/hooks/use-toast'
@@ -62,9 +65,16 @@ export function CsvImportDialog({ open, onOpenChange }: CsvImportDialogProps) {
   })
   const [skipped, setSkipped] = useState<Set<number>>(new Set())
   const [parseError, setParseError] = useState<string | null>(null)
+  const [accountId, setAccountId] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
   const queryClient = useQueryClient()
   const { toast } = useToast()
+  const { data: accounts } = useAccounts()
+
+  // Default the target account to the first one once accounts have loaded.
+  useEffect(() => {
+    if (!accountId && accounts?.length) setAccountId(accounts[0].id.toString())
+  }, [accounts, accountId])
 
   const reset = useCallback(() => {
     setStep('upload')
@@ -161,19 +171,17 @@ export function CsvImportDialog({ open, onOpenChange }: CsvImportDialogProps) {
         notes: row.notes || null,
       }))
 
-    const response = await bulkTradeImport({trades: payload})  
-    return response;
+      return bulkTradeImport({ accountId: parseInt(accountId, 10), trades: payload })
     },
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: getListTradesQueryKey() })
-      queryClient.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() })
+      invalidateMoneyQueries(queryClient)
       toast({
         title: `Imported ${data.imported} trade${data.imported !== 1 ? 's' : ''}` + (data.skipped > 0 ? ` (${data.skipped} skipped)` : ''),
       })
       handleClose(false)
     },
     onError: (error: Error) => {
-      toast({ title: 'Import failed', description: error.message, variant: 'destructive' })
+      toast({ title: 'Import failed', description: apiErrorMessage(error, error.message), variant: 'destructive' })
     },
   })
 
@@ -289,7 +297,20 @@ export function CsvImportDialog({ open, onOpenChange }: CsvImportDialogProps) {
           </>
         ) : step === 'map' ? (
           <>
-            <div className="px-6 py-5 border-b border-border">
+            <div className="px-6 py-5 border-b border-border space-y-4">
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-foreground flex items-center gap-2">
+                  Import into account
+                  <span className="text-[10px] uppercase tracking-wider text-primary">Required</span>
+                </label>
+                {accounts && accounts.length === 0 ? (
+                  <p className="text-sm text-destructive">
+                    You have no accounts yet. Create one on the Accounts page before importing.
+                  </p>
+                ) : (
+                  <AccountSelect value={accountId} onValueChange={setAccountId} className="w-full" />
+                )}
+              </div>
               <div className="rounded-md border border-border bg-muted/20 p-4 text-sm text-muted-foreground">
                 Select the header from your CSV that should populate each trade field. Optional fields can be left unmapped.
               </div>
@@ -321,7 +342,7 @@ export function CsvImportDialog({ open, onOpenChange }: CsvImportDialogProps) {
             </div>
             <div className="px-6 py-4 border-t border-border flex items-center justify-between gap-4">
               <p className="text-muted-foreground/60 text-xs">Suggested mappings are pre-filled for common Etoro and IBKR exports.</p>
-              <Button onClick={() => setStep('preview')} disabled={!requiredMapped}>
+              <Button onClick={() => setStep('preview')} disabled={!requiredMapped || !accountId}>
                 Continue to preview
               </Button>
             </div>
@@ -402,7 +423,7 @@ export function CsvImportDialog({ open, onOpenChange }: CsvImportDialogProps) {
 
             <div className="px-6 py-4 border-t border-border flex items-center justify-between gap-4">
               <p className="text-muted-foreground/60 text-xs">Rows with errors are skipped automatically. Open trades import without an exit price.</p>
-              <Button disabled={okCount === 0 || importMutation.isPending} onClick={() => importMutation.mutate(readyRows)}>
+              <Button disabled={okCount === 0 || !accountId || importMutation.isPending} onClick={() => importMutation.mutate(readyRows)}>
                 {importMutation.isPending ? 'Importing…' : `Import ${okCount} Trade${okCount !== 1 ? 's' : ''}`}
               </Button>
             </div>

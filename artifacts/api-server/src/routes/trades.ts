@@ -1,30 +1,15 @@
 import { Router } from "express";
-import { eq, and, desc, gte, lt, count } from "drizzle-orm";
+import { eq, and, desc, gte, lt, count, getTableColumns } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { tradesTable } from "@workspace/db/schema";
+import { tradesTable, accountsTable } from "@workspace/db/schema";
 import { requireAuth } from "./auth";
+import { calcPnl } from "../lib/pnl";
+import { findOwnedAccount } from "../lib/accounts";
 import type { Request } from "express";
 
 type AuthedRequest = Request & { userId: string };
 
 const router = Router();
-
-function calcPnl(
-  direction: string,
-  entryPrice: string,
-  exitPrice: string | null | undefined,
-  quantity: string,
-  fees: string,
-): number | null {
-  if (!exitPrice) return null;
-  const entry = parseFloat(entryPrice);
-  const exit = parseFloat(exitPrice);
-  const qty = parseFloat(quantity);
-  const fee = parseFloat(fees);
-  const gross =
-    direction === "long" ? (exit - entry) * qty : (entry - exit) * qty;
-  return gross - fee;
-}
 
 function calcRR(
   direction: string,
@@ -42,7 +27,7 @@ function calcRR(
   return reward / risk;
 }
 
-function enrichTrade(trade: (typeof tradesTable.$inferSelect)) {
+function enrichTrade<T extends typeof tradesTable.$inferSelect>(trade: T) {
   return {
     ...trade,
     pnl: calcPnl(
@@ -63,7 +48,7 @@ function enrichTrade(trade: (typeof tradesTable.$inferSelect)) {
 
 router.get("/trades", requireAuth, async (req, res) => {
   const { userId } = req as AuthedRequest;
-  const { assetType, strategyId, date, page: pageParam, limit: limitParam } = req.query;
+  const { assetType, strategyId, accountId, date, page: pageParam, limit: limitParam } = req.query;
 
   const conditions = [eq(tradesTable.userId, userId)];
   if (assetType && typeof assetType === "string") {
@@ -73,6 +58,9 @@ router.get("/trades", requireAuth, async (req, res) => {
     conditions.push(
       eq(tradesTable.strategyId, parseInt(strategyId as string, 10)),
     );
+  }
+  if (accountId && typeof accountId === "string") {
+    conditions.push(eq(tradesTable.accountId, parseInt(accountId, 10)));
   }
   if (date && typeof date === "string") {
     const start = new Date(date + "T00:00:00.000Z");
@@ -91,8 +79,9 @@ router.get("/trades", requireAuth, async (req, res) => {
 
   const [trades, [{ total }]] = await Promise.all([
     db
-      .select()
+      .select({ ...getTableColumns(tradesTable), accountName: accountsTable.name })
       .from(tradesTable)
+      .leftJoin(accountsTable, eq(tradesTable.accountId, accountsTable.id))
       .where(and(...conditions))
       .orderBy(desc(tradesTable.entryDate))
       .limit(limit)
@@ -116,10 +105,17 @@ router.post("/trades", requireAuth, async (req, res) => {
   const { userId } = req as AuthedRequest;
   const body = req.body;
 
+  const account = await findOwnedAccount(userId, body.accountId);
+  if (!account) {
+    res.status(400).json({ error: "A valid accountId is required" });
+    return;
+  }
+
   const [trade] = await db
     .insert(tradesTable)
     .values({
       userId,
+      accountId: account.id,
       strategyId: body.strategyId ?? null,
       asset: body.asset,
       assetType: body.assetType,
@@ -170,9 +166,16 @@ router.put("/trades/:id", requireAuth, async (req, res) => {
     return;
   }
 
+  const account = await findOwnedAccount(userId, body.accountId);
+  if (!account) {
+    res.status(400).json({ error: "A valid accountId is required" });
+    return;
+  }
+
   const [trade] = await db
     .update(tradesTable)
     .set({
+      accountId: account.id,
       strategyId: body.strategyId ?? null,
       asset: body.asset,
       assetType: body.assetType,
@@ -196,10 +199,15 @@ router.put("/trades/:id", requireAuth, async (req, res) => {
 
 router.post("/trades/import", requireAuth, async (req, res) => {
   const { userId } = req as AuthedRequest;
-  const { trades } = req.body;
+  const { trades, accountId } = req.body;
 
   if (!Array.isArray(trades) || trades.length === 0) {
     res.status(400).json({ error: "trades must be a non-empty array" });
+    return;
+  }
+  const account = await findOwnedAccount(userId, accountId);
+  if (!account) {
+    res.status(400).json({ error: "A valid accountId is required" });
     return;
   }
 
@@ -213,6 +221,7 @@ router.post("/trades/import", requireAuth, async (req, res) => {
         .insert(tradesTable)
         .values({
           userId,
+          accountId: account.id,
           asset: row.asset,
           assetType: row.assetType || "stock",
           direction: row.direction,

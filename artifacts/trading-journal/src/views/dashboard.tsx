@@ -4,6 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowUpRight, ArrowDownRight, Activity, Target, Hash, PlusCircle, Wallet } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { formatMoney } from "@/lib/format";
 
 export default function Dashboard() {
   const { data: summary, isLoading } = useGetDashboardSummary({
@@ -36,13 +37,7 @@ export default function Dashboard() {
   const totalDeposits = summary?.totalDeposits ?? 0;
   const totalWithdrawals = summary?.totalWithdrawals ?? 0;
   const accountBalance = summary?.accountBalance ?? 0;
-
-  const formatMoney = (value: number) =>
-    "$" +
-    Math.abs(value).toLocaleString(undefined, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
+  const accountCount = summary?.accountCount ?? 0;
 
   return (
     <div className="space-y-6">
@@ -60,6 +55,10 @@ export default function Dashboard() {
             {accountBalance < 0 ? '-' : ''}{formatMoney(accountBalance)}
           </div>
           <p className="text-xs text-muted-foreground mt-2 flex flex-wrap gap-x-3 gap-y-1">
+            <Link href="/accounts" className="underline-offset-2 hover:underline">
+              Across {accountCount} account{accountCount === 1 ? '' : 's'}
+            </Link>
+            <span>·</span>
             <span>Deposits {formatMoney(totalDeposits)}</span>
             <span>·</span>
             <span>Withdrawals -{formatMoney(totalWithdrawals)}</span>

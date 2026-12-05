@@ -11,6 +11,9 @@ import type { TradeDirection } from './tradeDirection';
 export interface Trade {
   id: number;
   userId: string;
+  accountId?: number | null;
+  /** Only present on list responses */
+  accountName?: string | null;
   strategyId?: number | null;
   asset: string;
   assetType: TradeAssetType;

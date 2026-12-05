@@ -20,6 +20,12 @@ tags:
     description: Performance analytics
   - name: calendar
     description: Calendar view
+  - name: accounts
+    description: Bank and broker accounts
+  - name: transactions
+    description: Deposits and withdrawals
+  - name: brokers
+    description: Broker list
 
 paths:
   /healthz:
@@ -50,6 +56,11 @@ paths:
           required: false
         - in: query
           name: strategyId
+          schema:
+            type: integer
+          required: false
+        - in: query
+          name: accountId
           schema:
             type: integer
           required: false
@@ -100,6 +111,29 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Trade"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /trades/import:
+    post:
+      operationId: bulkTradeImport
+      tags: [trades]
+      summary: Bulk import trades into one account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkTradeImportInput"
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkImportResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
 
@@ -157,6 +191,211 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  # ── Accounts ─────────────────────────────────────────────────────────────────
+  /accounts:
+    get:
+      operationId: listAccounts
+      tags: [accounts]
+      summary: List the user's accounts with balances
+      responses:
+        "200":
+          description: Accounts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Account"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createAccount
+      tags: [accounts]
+      summary: Create an account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountInput"
+      responses:
+        "201":
+          description: Created account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountRecord"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /accounts/{id}:
+    put:
+      operationId: updateAccount
+      tags: [accounts]
+      summary: Update an account
+      parameters:
+        - $ref: "#/components/parameters/AccountId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountInput"
+      responses:
+        "200":
+          description: Updated account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountRecord"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      operationId: deleteAccount
+      tags: [accounts]
+      summary: Delete an account and its deposits/withdrawals (refused while it has trades)
+      parameters:
+        - $ref: "#/components/parameters/AccountId"
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /accounts/{id}/transactions:
+    get:
+      operationId: listAccountTransactions
+      tags: [accounts]
+      summary: Deposits and withdrawals of an account, newest first
+      parameters:
+        - $ref: "#/components/parameters/AccountId"
+      responses:
+        "200":
+          description: Transactions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AccountTransaction"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ── Transactions ─────────────────────────────────────────────────────────────
+  /deposits:
+    post:
+      operationId: createDeposit
+      tags: [transactions]
+      summary: Add a deposit to an account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransactionInput"
+      responses:
+        "201":
+          description: Created deposit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountTransaction"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /deposits/{id}:
+    delete:
+      operationId: deleteDeposit
+      tags: [transactions]
+      summary: Delete a deposit
+      parameters:
+        - $ref: "#/components/parameters/TransactionId"
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /withdrawals:
+    post:
+      operationId: createWithdrawal
+      tags: [transactions]
+      summary: Add a withdrawal to an account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransactionInput"
+      responses:
+        "201":
+          description: Created withdrawal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountTransaction"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /withdrawals/{id}:
+    delete:
+      operationId: deleteWithdrawal
+      tags: [transactions]
+      summary: Delete a withdrawal
+      parameters:
+        - $ref: "#/components/parameters/TransactionId"
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ── Brokers ──────────────────────────────────────────────────────────────────
+  /brokers:
+    get:
+      operationId: getBrokers
+      tags: [brokers]
+      summary: List supported brokers
+      responses:
+        "200":
+          description: Brokers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Broker"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 
   # ── Strategies ───────────────────────────────────────────────────────────────
   /strategies:
@@ -308,6 +547,18 @@ components:
       required: true
       schema:
         type: integer
+    AccountId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    TransactionId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
 
   responses:
     Unauthorized:
@@ -318,6 +569,18 @@ components:
             $ref: "#/components/schemas/ErrorResponse"
     NotFound:
       description: Not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    BadRequest:
+      description: Invalid input
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Conflict:
+      description: Conflicts with existing data
       content:
         application/json:
           schema:
@@ -345,6 +608,13 @@ components:
           type: integer
         userId:
           type: string
+        accountId:
+          type: integer
+          nullable: true
+        accountName:
+          type: string
+          nullable: true
+          description: Only present on list responses
         strategyId:
           type: integer
           nullable: true
@@ -433,6 +703,8 @@ components:
     CreateTradeInput:
       type: object
       properties:
+        accountId:
+          type: integer
         strategyId:
           type: integer
           nullable: true
@@ -470,6 +742,7 @@ components:
           type: string
           nullable: true
       required:
+        - accountId
         - asset
         - assetType
         - direction
@@ -481,6 +754,8 @@ components:
     UpdateTradeInput:
       type: object
       properties:
+        accountId:
+          type: integer
         strategyId:
           type: integer
           nullable: true
@@ -517,6 +792,8 @@ components:
         takeProfit:
           type: string
           nullable: true
+      required:
+        - accountId
 
     Strategy:
       type: object
@@ -571,13 +848,16 @@ components:
             $ref: "#/components/schemas/Trade"
         totalDeposits:
           type: number
-          description: Sum of all deposits for the user
+          description: Sum of deposits across all accounts
         totalWithdrawals:
           type: number
-          description: Sum of all withdrawals for the user
+          description: Sum of withdrawals across all accounts
         accountBalance:
           type: number
-          description: totalDeposits - totalWithdrawals + totalPnl (realized only)
+          description: Sum of every account's balance (deposits - withdrawals + realized P&L)
+        accountCount:
+          type: integer
+          description: Number of accounts the user has
       required:
         - totalPnl
         - winRate
@@ -590,6 +870,7 @@ components:
         - totalDeposits
         - totalWithdrawals
         - accountBalance
+        - accountCount
 
     EquityPoint:
       type: object
@@ -666,3 +947,190 @@ components:
         losses:
           type: integer
       required: [date, pnl, tradeCount, wins, losses]
+
+    Account:
+      type: object
+      description: An account together with its computed balance
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        type:
+          type: string
+          enum: [bank, broker]
+        brokerId:
+          type: integer
+          nullable: true
+        brokerName:
+          type: string
+          nullable: true
+        totalDeposits:
+          type: number
+        totalWithdrawals:
+          type: number
+        realizedPnl:
+          type: number
+        balance:
+          type: number
+          description: totalDeposits - totalWithdrawals + realizedPnl
+        tradeCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - type
+        - brokerId
+        - brokerName
+        - totalDeposits
+        - totalWithdrawals
+        - realizedPnl
+        - balance
+        - tradeCount
+        - createdAt
+
+    AccountRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+          enum: [bank, broker]
+        brokerId:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, userId, name, type, brokerId, createdAt, updatedAt]
+
+    AccountInput:
+      type: object
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          enum: [bank, broker]
+        brokerId:
+          type: integer
+          nullable: true
+      required: [name, type]
+
+    AccountTransaction:
+      type: object
+      properties:
+        id:
+          type: integer
+        kind:
+          type: string
+          enum: [deposit, withdrawal]
+        accountId:
+          type: integer
+        amount:
+          type: number
+        date:
+          type: string
+          format: date-time
+        note:
+          type: string
+          nullable: true
+      required: [id, kind, accountId, amount, date, note]
+
+    TransactionInput:
+      type: object
+      properties:
+        accountId:
+          type: integer
+        amount:
+          type: string
+          description: Positive amount with at most 2 decimals
+        date:
+          type: string
+          format: date-time
+        note:
+          type: string
+          nullable: true
+      required: [accountId, amount, date]
+
+    Broker:
+      type: object
+      properties:
+        brokerId:
+          type: integer
+        brokerName:
+          type: string
+        brokerCsvTemplate:
+          type: string
+          nullable: true
+      required: [brokerId, brokerName, brokerCsvTemplate]
+
+    ImportTradeRow:
+      type: object
+      properties:
+        asset:
+          type: string
+        assetType:
+          type: string
+        direction:
+          type: string
+        entryPrice:
+          type: [string, number]
+        exitPrice:
+          type: [string, number, "null"]
+        quantity:
+          type: [string, number]
+        fees:
+          type: [string, number, "null"]
+        entryDate:
+          type: string
+        exitDate:
+          type: [string, "null"]
+        stopLoss:
+          type: [string, number, "null"]
+        takeProfit:
+          type: [string, number, "null"]
+        notes:
+          type: [string, "null"]
+      required: [asset, direction, entryPrice, quantity, entryDate]
+
+    BulkTradeImportInput:
+      type: object
+      properties:
+        accountId:
+          type: integer
+        trades:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportTradeRow"
+      required: [accountId, trades]
+
+    BulkImportResult:
+      type: object
+      properties:
+        imported:
+          type: integer
+        skipped:
+          type: integer
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              index:
+                type: integer
+              error:
+                type: string
+            required: [index, error]
+      required: [imported, skipped, errors]

@@ -13,6 +13,7 @@ import {
   Menu,
   Plug,
   TrendingUp,
+  Landmark,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet'
@@ -22,6 +23,7 @@ const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/positions', label: 'Positions', icon: TrendingUp },
   { href: '/trades', label: 'Trade Log', icon: List },
+  { href: '/accounts', label: 'Accounts', icon: Landmark },
   { href: '/analytics', label: 'Analytics', icon: LineChart },
   { href: '/calendar', label: 'Calendar', icon: CalendarIcon },
   { href: '/playbook', label: 'Playbook', icon: BookOpen },

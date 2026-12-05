@@ -4,7 +4,9 @@ import {
   bigserial,
   timestamp,
   text,
+  integer,
 } from "drizzle-orm/pg-core";
+import { accountsTable } from "./accounts";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -15,6 +17,11 @@ export const depositsTable = pgTable("deposits", {
     precision: 12,
     scale: 2,
   }).notNull(),
+  depositAccountId: integer("deposit_account_id")
+    .notNull()
+    .references(() => accountsTable.id, { onDelete: "cascade" }),
+  depositDate: timestamp("deposit_date").defaultNow().notNull(),
+  depositNote: text("deposit_note"),
   depositCreatedAt: timestamp("deposit_created_at").defaultNow().notNull(),
 });
 

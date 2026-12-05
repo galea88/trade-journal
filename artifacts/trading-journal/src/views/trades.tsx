@@ -4,7 +4,6 @@ import {
   useListTrades,
   useDeleteTrade,
   getListTradesQueryKey,
-  getGetDashboardSummaryQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -37,8 +36,8 @@ import { Plus, Upload } from "lucide-react";
 import { format } from "date-fns";
 import { TradeForm } from "@/components/trades/TradeForm";
 import { CsvImportDialog } from "@/components/trades/CsvImportDialogEnhanced";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { AddTransactionForm } from "@/components/trades/AddTransactionForm";
+import { AccountSelect } from "@/components/accounts/AccountSelect";
+import { invalidateMoneyQueries } from "@/lib/invalidateMoneyQueries";
 
 const TRADES_PER_PAGE = 25;
 
@@ -46,11 +45,14 @@ export default function Trades() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [assetTypeFilter, setAssetTypeFilter] = useState<string>("all");
+  const [accountFilter, setAccountFilter] = useState<string>("all");
   const [page, setPage] = useState(1);
 
   const listParams = {
     assetType:
       assetTypeFilter !== "all" ? (assetTypeFilter as any) : undefined,
+    accountId:
+      accountFilter !== "all" ? parseInt(accountFilter, 10) : undefined,
     page,
     limit: TRADES_PER_PAGE,
   };
@@ -69,6 +71,11 @@ export default function Trades() {
     setPage(1);
   };
 
+  const handleAccountChange = (value: string) => {
+    setAccountFilter(value);
+    setPage(1);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -76,7 +83,14 @@ export default function Trades() {
           <h1 className="text-3xl font-bold tracking-tight">Trade Log</h1>
           <p className="text-muted-foreground mt-1">Review your execution.</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <AccountSelect
+            includeAll
+            value={accountFilter}
+            onValueChange={handleAccountChange}
+            className="w-[170px]"
+          />
+
           <Select value={assetTypeFilter} onValueChange={handleAssetTypeChange}>
             <SelectTrigger className="w-[150px]">
               <SelectValue placeholder="All Assets" />
@@ -96,35 +110,14 @@ export default function Trades() {
           <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
             <DialogTrigger asChild>
               <Button>
-                <Plus className="h-4 w-4 mr-2" /> Import Trades
+                <Plus className="h-4 w-4 mr-2" /> Log Trade
               </Button>
             </DialogTrigger>
             <DialogContent className="max-w-2xl">
               <DialogHeader>
                 <DialogTitle>Log New Trade</DialogTitle>
               </DialogHeader>
-
-              <Tabs defaultValue="profile" className="w-full">
-                <TabsList className="grid w-full grid-cols-2">
-                  <TabsTrigger value="trade">Trade</TabsTrigger>
-                  <TabsTrigger value="deposit-withdrawal">
-                    Deposit / Withdrawal
-                  </TabsTrigger>
-                </TabsList>
-
-                <TabsContent value="trade" className="space-y-4 pt-4">
-                  <TradeForm onSuccess={() => setIsCreateOpen(false)} />
-                </TabsContent>
-
-                <TabsContent
-                  value="deposit-withdrawal"
-                  className="space-y-4 pt-4"
-                >
-                  <AddTransactionForm
-                    onSuccess={() => setIsCreateOpen(false)}
-                  />
-                </TabsContent>
-              </Tabs>
+              <TradeForm onSuccess={() => setIsCreateOpen(false)} />
             </DialogContent>
           </Dialog>
         </div>
@@ -140,6 +133,7 @@ export default function Trades() {
                 <tr>
                   <th className="px-4 py-4">Date</th>
                   <th className="px-4 py-4">Asset</th>
+                  <th className="px-4 py-4">Account</th>
                   <th className="px-4 py-4">Dir</th>
                   <th className="px-4 py-4 text-right">Entry</th>
                   <th className="px-4 py-4 text-right">Exit</th>
@@ -152,7 +146,7 @@ export default function Trades() {
                 {isLoading ? (
                   <tr>
                     <td
-                      colSpan={8}
+                      colSpan={9}
                       className="px-4 py-8 text-center text-muted-foreground"
                     >
                       Loading trades...
@@ -161,7 +155,7 @@ export default function Trades() {
                 ) : trades?.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={8}
+                      colSpan={9}
                       className="px-4 py-8 text-center text-muted-foreground"
                     >
                       No trades found.
@@ -264,12 +258,7 @@ function TradeRow({ trade }: { trade: any }) {
         { id: trade.id },
         {
           onSuccess: () => {
-            queryClient.invalidateQueries({
-              queryKey: getListTradesQueryKey(),
-            });
-            queryClient.invalidateQueries({
-              queryKey: getGetDashboardSummaryQueryKey(),
-            });
+            invalidateMoneyQueries(queryClient);
             toast({ title: "Trade deleted" });
           },
         },
@@ -294,6 +283,9 @@ function TradeRow({ trade }: { trade: any }) {
         <span className="block text-[10px] text-muted-foreground font-normal uppercase tracking-wider">
           {trade.assetType}
         </span>
+      </td>
+      <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
+        {trade.accountName ?? "-"}
       </td>
       <td className="px-4 py-3">
         <span

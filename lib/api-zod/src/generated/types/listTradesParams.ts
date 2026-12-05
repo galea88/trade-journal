@@ -10,6 +10,7 @@ import type { ListTradesAssetType } from './listTradesAssetType';
 export type ListTradesParams = {
 assetType?: ListTradesAssetType;
 strategyId?: number;
+accountId?: number;
 /**
  * Filter trades by entry date (YYYY-MM-DD)
  */

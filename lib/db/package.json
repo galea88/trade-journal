@@ -9,7 +9,8 @@
   },
   "scripts": {
     "push": "node --env-file=../../artifacts/api-server/.env ../../node_modules/drizzle-kit/bin.cjs push --config ./drizzle.config.ts",
-    "push-force": "drizzle-kit push --force --config ./drizzle.config.ts"
+    "push-force": "drizzle-kit push --force --config ./drizzle.config.ts",
+    "backfill-accounts": "node --env-file=../../artifacts/api-server/.env --import tsx ./src/scripts/backfill-default-accounts.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.2",

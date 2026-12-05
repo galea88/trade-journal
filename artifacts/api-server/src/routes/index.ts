@@ -8,9 +8,11 @@ import calendarRouter from "./calendar";
 import brokersRouter from "./brokers";
 import positionsRouter from "./positions";
 import transactionRouter from "./transactions";
+import accountsRouter from "./accounts";
 
 const router: IRouter = Router();
 
+router.use(accountsRouter);
 router.use(transactionRouter);
 router.use(healthRouter);
 router.use(tradesRouter);

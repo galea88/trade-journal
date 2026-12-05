@@ -10,6 +10,7 @@ import {
 import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
+import { accountsTable } from "./accounts";
 
 export const strategiesTable = pgTable("strategies", {
   id: serial("id").primaryKey(),
@@ -34,6 +35,9 @@ export const tradesTable = pgTable("trades", {
   strategyId: integer("strategy_id").references(() => strategiesTable.id, {
     onDelete: "set null",
   }),
+  accountId: integer("account_id")
+    .notNull()
+    .references(() => accountsTable.id, { onDelete: "restrict" }),
   asset: text("asset").notNull(),
   assetType: text("asset_type").notNull(),
   direction: text("direction").notNull(),

@@ -1,60 +1,34 @@
 import { Router } from "express";
-import { eq, desc, sql } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 import { db } from "@workspace/db";
-import {
-  tradesTable,
-  depositsTable,
-  withdrawalsTable,
-} from "@workspace/db/schema";
+import { tradesTable } from "@workspace/db/schema";
 import { requireAuth } from "./auth";
+import { calcPnl } from "../lib/pnl";
+import { getAccountBalances } from "../lib/accounts";
 import type { Request } from "express";
 
 type AuthedRequest = Request & { userId: string };
 
 const router = Router();
 
-function calcPnl(
-  direction: string,
-  entryPrice: string,
-  exitPrice: string | null | undefined,
-  quantity: string,
-  fees: string,
-): number | null {
-  if (!exitPrice) return null;
-  const entry = parseFloat(entryPrice);
-  const exit = parseFloat(exitPrice);
-  const qty = parseFloat(quantity);
-  const fee = parseFloat(fees);
-  const gross =
-    direction === "long" ? (exit - entry) * qty : (entry - exit) * qty;
-  return gross - fee;
-}
-
 router.get("/dashboard/summary", requireAuth, async (req, res) => {
   const { userId } = req as AuthedRequest;
 
-  const [trades, [depositTotals], [withdrawalTotals]] = await Promise.all([
+  const [trades, accounts] = await Promise.all([
     db
       .select()
       .from(tradesTable)
       .where(eq(tradesTable.userId, userId))
       .orderBy(desc(tradesTable.entryDate)),
-    db
-      .select({
-        total: sql<string>`coalesce(sum(${depositsTable.depositAmount}), 0)`,
-      })
-      .from(depositsTable)
-      .where(eq(depositsTable.depositUserId, userId)),
-    db
-      .select({
-        total: sql<string>`coalesce(sum(${withdrawalsTable.withdrawalAmount}), 0)`,
-      })
-      .from(withdrawalsTable)
-      .where(eq(withdrawalsTable.withdrawalUserId, userId)),
+    getAccountBalances(userId),
   ]);
 
-  const totalDeposits = parseFloat(depositTotals?.total ?? "0");
-  const totalWithdrawals = parseFloat(withdrawalTotals?.total ?? "0");
+  // The balance card is the sum of every account's balance.
+  const sum = (pick: (a: (typeof accounts)[number]) => number) =>
+    accounts.reduce((acc, a) => acc + pick(a), 0);
+  const totalDeposits = sum((a) => a.totalDeposits);
+  const totalWithdrawals = sum((a) => a.totalWithdrawals);
+  const accountBalance = sum((a) => a.balance);
 
   const closed = trades.filter((t) => t.exitPrice != null);
   const pnls = closed
@@ -86,7 +60,8 @@ router.get("/dashboard/summary", requireAuth, async (req, res) => {
     recentTrades,
     totalDeposits,
     totalWithdrawals,
-    accountBalance: totalDeposits - totalWithdrawals + totalPnl,
+    accountBalance,
+    accountCount: accounts.length,
   });
 });
 

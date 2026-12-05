@@ -47,6 +47,10 @@ export default defineConfig({
         transformer: titleTransformer,
       },
     },
+    // Orval emits Zod v4 syntax; see fix-zod-import.mjs
+    hooks: {
+      afterAllFilesWrite: `node "${path.resolve(__dirname, "fix-zod-import.mjs")}"`,
+    },
     output: {
       workspace: apiZodSrc,
       client: "zod",

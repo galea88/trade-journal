@@ -9,6 +9,7 @@ import type { CreateTradeInputAssetType } from './createTradeInputAssetType';
 import type { CreateTradeInputDirection } from './createTradeInputDirection';
 
 export interface CreateTradeInput {
+  accountId: number;
   strategyId?: number | null;
   asset: string;
   assetType: CreateTradeInputAssetType;

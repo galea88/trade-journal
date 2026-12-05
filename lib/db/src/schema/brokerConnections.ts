@@ -6,11 +6,15 @@ import {
   boolean,
   integer,
 } from "drizzle-orm/pg-core";
+import { accountsTable } from "./accounts";
 
 export const brokerConnectionsTable = pgTable("broker_connections", {
   id: serial("id").primaryKey(),
   userId: text("user_id").notNull(),
   brokerType: text("broker_type").notNull().default("ibkr"),
+  accountId: integer("account_id").references(() => accountsTable.id, {
+    onDelete: "set null",
+  }),
   encryptedCredentials: text("encrypted_credentials").notNull(),
   lastSyncAt: timestamp("last_sync_at"),
   lastSyncError: text("last_sync_error"),

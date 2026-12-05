@@ -1,12 +1,11 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import {
   useCreateTrade,
   useUpdateTrade,
   useListStrategies,
-  getListTradesQueryKey,
   getListStrategiesQueryKey,
-  getGetDashboardSummaryQueryKey
 } from '@workspace/api-client-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
@@ -14,6 +13,9 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/hooks/use-toast'
+import { AccountSelect, useAccounts } from '@/components/accounts/AccountSelect'
+import { apiErrorMessage } from '@/lib/format'
+import { invalidateMoneyQueries } from '@/lib/invalidateMoneyQueries'
 
 interface TradeFormProps {
   initialData?: any
@@ -36,48 +38,85 @@ export function TradeForm({ initialData, onSuccess }: TradeFormProps) {
       ? new Date(initialData.exitDate).toISOString().slice(0, 16)
       : '',
     strategyId: initialData?.strategyId?.toString() || 'none',
+    accountId: initialData?.accountId?.toString() || '',
     notes: initialData?.notes || ''
   })
 
   const { data: strategies } = useListStrategies({ query: { queryKey: getListStrategiesQueryKey() } })
+  const { data: accounts, isLoading: accountsLoading } = useAccounts()
   const createTrade = useCreateTrade()
   const updateTrade = useUpdateTrade()
   const queryClient = useQueryClient()
   const { toast } = useToast()
 
+  // New trades default to the first account once accounts have loaded.
+  useEffect(() => {
+    if (!formData.accountId && accounts?.length) {
+      setFormData(f => ({ ...f, accountId: accounts[0].id.toString() }))
+    }
+  }, [accounts, formData.accountId])
+
+  const noAccounts = !accountsLoading && !accounts?.length
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
+    if (!formData.accountId) {
+      toast({ title: 'Choose an account for this trade', variant: 'destructive' })
+      return
+    }
     const payload = {
       ...formData,
+      accountId: parseInt(formData.accountId, 10),
       strategyId: formData.strategyId !== 'none' ? parseInt(formData.strategyId) : null,
       exitPrice: formData.exitPrice ? formData.exitPrice : null,
       exitDate: formData.exitDate ? new Date(formData.exitDate).toISOString() : null,
       entryDate: new Date(formData.entryDate).toISOString()
     }
+    const onError = (err: unknown) =>
+      toast({ title: 'Could not save trade', description: apiErrorMessage(err), variant: 'destructive' })
 
     if (initialData) {
       updateTrade.mutate({ id: initialData.id, data: payload as any }, {
         onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListTradesQueryKey() })
-          queryClient.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() })
+          invalidateMoneyQueries(queryClient)
           toast({ title: 'Trade updated' })
           onSuccess()
-        }
+        },
+        onError,
       })
     } else {
       createTrade.mutate({ data: payload as any }, {
         onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListTradesQueryKey() })
-          queryClient.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() })
+          invalidateMoneyQueries(queryClient)
           toast({ title: 'Trade logged' })
           onSuccess()
-        }
+        },
+        onError,
       })
     }
   }
 
+  if (noAccounts) {
+    return (
+      <div className="pt-4 space-y-4 text-sm text-muted-foreground">
+        <p>Trades belong to an account. Create an account first, then log trades against it.</p>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={onSuccess}>Cancel</Button>
+          <Button asChild><Link href="/accounts">Go to Accounts</Link></Button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <form onSubmit={handleSubmit} className="space-y-4 pt-4">
+      <div className="space-y-2">
+        <label className="text-xs font-medium">Account <span className="text-destructive">*</span></label>
+        <AccountSelect
+          value={formData.accountId}
+          onValueChange={v => setFormData(f => ({ ...f, accountId: v }))}
+        />
+      </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="space-y-2">
           <label className="text-xs font-medium">Asset</label>
