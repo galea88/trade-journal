@@ -5,7 +5,8 @@ import {
   useUpdateTrade,
   useListStrategies,
   getListTradesQueryKey,
-  getListStrategiesQueryKey
+  getListStrategiesQueryKey,
+  getGetDashboardSummaryQueryKey
 } from '@workspace/api-client-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
@@ -58,6 +59,7 @@ export function TradeForm({ initialData, onSuccess }: TradeFormProps) {
       updateTrade.mutate({ id: initialData.id, data: payload as any }, {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListTradesQueryKey() })
+          queryClient.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() })
           toast({ title: 'Trade updated' })
           onSuccess()
         }
@@ -66,6 +68,7 @@ export function TradeForm({ initialData, onSuccess }: TradeFormProps) {
       createTrade.mutate({ data: payload as any }, {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListTradesQueryKey() })
+          queryClient.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() })
           toast({ title: 'Trade logged' })
           onSuccess()
         }

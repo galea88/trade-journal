@@ -569,6 +569,15 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Trade"
+        totalDeposits:
+          type: number
+          description: Sum of all deposits for the user
+        totalWithdrawals:
+          type: number
+          description: Sum of all withdrawals for the user
+        accountBalance:
+          type: number
+          description: totalDeposits - totalWithdrawals + totalPnl (realized only)
       required:
         - totalPnl
         - winRate
@@ -578,6 +587,9 @@ components:
         - avgWin
         - avgLoss
         - recentTrades
+        - totalDeposits
+        - totalWithdrawals
+        - accountBalance
 
     EquityPoint:
       type: object

@@ -236,7 +236,10 @@ export const GetDashboardSummaryResponse = zod.object({
   "riskReward": zod.number().nullish().describe('Calculated risk-reward ratio'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
-}))
+})),
+  "totalDeposits": zod.number().describe('Sum of all deposits for the user'),
+  "totalWithdrawals": zod.number().describe('Sum of all withdrawals for the user'),
+  "accountBalance": zod.number().describe('totalDeposits - totalWithdrawals + totalPnl (realized only)')
 })
 
 

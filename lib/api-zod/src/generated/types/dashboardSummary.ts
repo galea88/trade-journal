@@ -16,4 +16,10 @@ export interface DashboardSummary {
   avgWin: number;
   avgLoss: number;
   recentTrades: Trade[];
+  /** Sum of all deposits for the user */
+  totalDeposits: number;
+  /** Sum of all withdrawals for the user */
+  totalWithdrawals: number;
+  /** totalDeposits - totalWithdrawals + totalPnl (realized only) */
+  accountBalance: number;
 }

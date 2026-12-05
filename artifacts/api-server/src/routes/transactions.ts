@@ -9,17 +9,24 @@ type AuthedRequest = Request & { userId: string };
 
 const router = Router();
 
-router.get("/deposits", requireAuth, async (_req, res) => {
+router.get("/deposits", requireAuth, async (req, res) => {
+  const { userId } = req as AuthedRequest;
   const rows = await db
     .select()
     .from(depositsTable)
+    .where(eq(depositsTable.depositUserId, userId))
     .orderBy(depositsTable.depositCreatedAt);
 
   res.json(rows);
 });
 
 router.get("/withdrawals", requireAuth, async (req, res) => {
-  const rows = await db.select().from(withdrawalsTable);
+  const { userId } = req as AuthedRequest;
+  const rows = await db
+    .select()
+    .from(withdrawalsTable)
+    .where(eq(withdrawalsTable.withdrawalUserId, userId))
+    .orderBy(withdrawalsTable.withdrawalCreatedAt);
 
   res.json(rows);
 });

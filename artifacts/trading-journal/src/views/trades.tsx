@@ -4,6 +4,7 @@ import {
   useListTrades,
   useDeleteTrade,
   getListTradesQueryKey,
+  getGetDashboardSummaryQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -265,6 +266,9 @@ function TradeRow({ trade }: { trade: any }) {
           onSuccess: () => {
             queryClient.invalidateQueries({
               queryKey: getListTradesQueryKey(),
+            });
+            queryClient.invalidateQueries({
+              queryKey: getGetDashboardSummaryQueryKey(),
             });
             toast({ title: "Trade deleted" });
           },

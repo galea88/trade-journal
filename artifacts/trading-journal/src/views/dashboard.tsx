@@ -1,7 +1,7 @@
 import { useGetDashboardSummary, getGetDashboardSummaryQueryKey } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowUpRight, ArrowDownRight, Activity, Target, Hash, PlusCircle } from "lucide-react";
+import { ArrowUpRight, ArrowDownRight, Activity, Target, Hash, PlusCircle, Wallet } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
@@ -14,6 +14,7 @@ export default function Dashboard() {
     return (
       <div className="space-y-6">
         <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
+        <Skeleton className="h-28 w-full" />
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {[...Array(4)].map((_, i) => (
             <Skeleton key={i} className="h-32 w-full" />
@@ -32,12 +33,43 @@ export default function Dashboard() {
   const avgWin = summary?.avgWin ?? 0;
   const avgLoss = summary?.avgLoss ?? 0;
   const pnlIsPositive = totalPnl >= 0;
+  const totalDeposits = summary?.totalDeposits ?? 0;
+  const totalWithdrawals = summary?.totalWithdrawals ?? 0;
+  const accountBalance = summary?.accountBalance ?? 0;
+
+  const formatMoney = (value: number) =>
+    "$" +
+    Math.abs(value).toLocaleString(undefined, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold tracking-tight">System Overview</h1>
       </div>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between pb-2">
+          <CardTitle className="text-sm font-medium text-muted-foreground">Account Balance</CardTitle>
+          <Wallet className="h-4 w-4 text-muted-foreground" />
+        </CardHeader>
+        <CardContent>
+          <div className={`text-4xl font-bold ${accountBalance < 0 ? 'text-destructive' : ''}`}>
+            {accountBalance < 0 ? '-' : ''}{formatMoney(accountBalance)}
+          </div>
+          <p className="text-xs text-muted-foreground mt-2 flex flex-wrap gap-x-3 gap-y-1">
+            <span>Deposits {formatMoney(totalDeposits)}</span>
+            <span>·</span>
+            <span>Withdrawals -{formatMoney(totalWithdrawals)}</span>
+            <span>·</span>
+            <span className={pnlIsPositive ? 'text-primary' : 'text-destructive'}>
+              Realized P&amp;L {pnlIsPositive ? '+' : '-'}{formatMoney(totalPnl)}
+            </span>
+          </p>
+        </CardContent>
+      </Card>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>

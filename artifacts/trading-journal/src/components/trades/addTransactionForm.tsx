@@ -10,7 +10,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui/select";
-import { createDeposit, createWithdrawal } from "@workspace/api-client-react";
+import {
+  createDeposit,
+  createWithdrawal,
+  getGetDashboardSummaryQueryKey,
+} from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 
 export function AddTransactionForm({ onSuccess }) {
   const [amount, setAmount] = useState<string>("");
@@ -18,6 +23,7 @@ export function AddTransactionForm({ onSuccess }) {
   const [transactionType, setTransactionType] = useState<string>("deposit");
 
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   const handleBlur = () => {
     const parsed = parseFloat(amount);
@@ -55,6 +61,9 @@ export function AddTransactionForm({ onSuccess }) {
         });
       }
 
+      queryClient.invalidateQueries({
+        queryKey: getGetDashboardSummaryQueryKey(),
+      });
       onSuccess();
     } catch (error) {
       toast({

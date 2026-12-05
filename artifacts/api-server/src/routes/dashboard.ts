@@ -1,7 +1,11 @@
 import { Router } from "express";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, desc, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { tradesTable } from "@workspace/db/schema";
+import {
+  tradesTable,
+  depositsTable,
+  withdrawalsTable,
+} from "@workspace/db/schema";
 import { requireAuth } from "./auth";
 import type { Request } from "express";
 
@@ -29,11 +33,28 @@ function calcPnl(
 router.get("/dashboard/summary", requireAuth, async (req, res) => {
   const { userId } = req as AuthedRequest;
 
-  const trades = await db
-    .select()
-    .from(tradesTable)
-    .where(eq(tradesTable.userId, userId))
-    .orderBy(desc(tradesTable.entryDate));
+  const [trades, [depositTotals], [withdrawalTotals]] = await Promise.all([
+    db
+      .select()
+      .from(tradesTable)
+      .where(eq(tradesTable.userId, userId))
+      .orderBy(desc(tradesTable.entryDate)),
+    db
+      .select({
+        total: sql<string>`coalesce(sum(${depositsTable.depositAmount}), 0)`,
+      })
+      .from(depositsTable)
+      .where(eq(depositsTable.depositUserId, userId)),
+    db
+      .select({
+        total: sql<string>`coalesce(sum(${withdrawalsTable.withdrawalAmount}), 0)`,
+      })
+      .from(withdrawalsTable)
+      .where(eq(withdrawalsTable.withdrawalUserId, userId)),
+  ]);
+
+  const totalDeposits = parseFloat(depositTotals?.total ?? "0");
+  const totalWithdrawals = parseFloat(withdrawalTotals?.total ?? "0");
 
   const closed = trades.filter((t) => t.exitPrice != null);
   const pnls = closed
@@ -63,6 +84,9 @@ router.get("/dashboard/summary", requireAuth, async (req, res) => {
     avgWin,
     avgLoss,
     recentTrades,
+    totalDeposits,
+    totalWithdrawals,
+    accountBalance: totalDeposits - totalWithdrawals + totalPnl,
   });
 });
 

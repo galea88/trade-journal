@@ -1,7 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { bulkTradeImport, getBrokers, getListTradesQueryKey, type Broker } from '@workspace/api-client-react'
+import { bulkTradeImport, getBrokers, getListTradesQueryKey, getGetDashboardSummaryQueryKey, type Broker } from '@workspace/api-client-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useToast } from '@/hooks/use-toast'
@@ -166,6 +166,7 @@ export function CsvImportDialog({ open, onOpenChange }: CsvImportDialogProps) {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: getListTradesQueryKey() })
+      queryClient.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() })
       toast({
         title: `Imported ${data.imported} trade${data.imported !== 1 ? 's' : ''}` + (data.skipped > 0 ? ` (${data.skipped} skipped)` : ''),
       })
